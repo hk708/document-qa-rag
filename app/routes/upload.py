@@ -8,8 +8,8 @@ from fastapi import APIRouter, HTTPException, UploadFile, File
 
 from app.config import ALLOWED_EXTENSIONS, MAX_FILE_SIZE_BYTES, RAW_DIR, PROCESSED_DIR
 from app.models.schemas import UploadIndexedResponse, UploadAliasResponse
-from app.services.parser import extract_text
-from app.services.chunker import chunk_text
+from app.services.parser import parse_document, elements_to_plain_text
+from app.services.chunker import chunk_elements
 from app.services.embeddings import embed_chunks
 from app.services.vector_store import (
     add_embeddings, save_index, is_doc_indexed,
@@ -52,11 +52,17 @@ async def upload_file(file: UploadFile = File(...)):
     raw_path = RAW_DIR / file.filename
     raw_path.write_bytes(contents)
 
-    # ── Extract text ───────────────────────────────────────────────────────
+    # ── Extract structured elements ────────────────────────────────────────────────────
     try:
-        text = extract_text(raw_path)
+        elements = parse_document(raw_path)
     except Exception as exc:
         raise HTTPException(status_code=422, detail=f"Text extraction failed: {exc}")
+
+    if not elements:
+        raise HTTPException(status_code=422, detail="No text could be extracted from the file.")
+
+    # Flatten to plain text for hashing and .txt snapshot.
+    text = elements_to_plain_text(elements)
 
     if not text.strip():
         raise HTTPException(status_code=422, detail="No text could be extracted from the file.")
@@ -92,7 +98,7 @@ async def upload_file(file: UploadFile = File(...)):
     processed_path.write_text(text, encoding="utf-8")
 
     # ── Chunk ──────────────────────────────────────────────────────────────
-    chunks = chunk_text(text, doc_id=doc_id)
+    chunks = chunk_elements(elements, doc_id=doc_id)
 
     # ── Embed ──────────────────────────────────────────────────────────────
     embedded_chunks = embed_chunks(chunks)

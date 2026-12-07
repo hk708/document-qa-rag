@@ -39,7 +39,7 @@ def _get_client() -> OpenAI:
     return _client
 
 
-def _auto_title(question: str) -> str:
+def _fallback_title(question: str) -> str:
     q = question.strip().lower()
     if "resume" in q and ("summarize" in q or "summary" in q or "analyze" in q):
         return "Resume Analysis"
@@ -49,6 +49,51 @@ def _auto_title(question: str) -> str:
     if not words:
         return "New Chat"
     return " ".join(words[:4]).strip(" ?.!") + ""
+
+
+def _auto_title(question: str) -> str:
+    q = (question or "").strip()
+    if not q:
+        return "New Chat"
+
+    fallback = _fallback_title(q)
+    prompt = (
+        "Create a short, natural title for this conversation based on the user's question.\n"
+        "Requirements:\n"
+        "- 3 to 8 words\n"
+        "- plain, readable English\n"
+        "- no quotes, no punctuation, no explanation\n"
+        "- return only the title\n\n"
+        f"Question: {q}"
+    )
+
+    client = _get_client()
+    try:
+        response = client.chat.completions.create(
+            model="gpt-4o-mini",
+            messages=[{"role": "user", "content": prompt}],
+            temperature=0,
+            max_tokens=30,
+        )
+    except OpenAIError:
+        return fallback
+
+    if not response.choices:
+        return fallback
+
+    title = (response.choices[0].message.content or "").strip()
+    title = title.strip("\"'`")
+    title = " ".join(title.split())
+    title = title.rstrip("?.!:")
+
+    if not title:
+        return fallback
+
+    word_count = len(title.split())
+    if word_count < 1 or word_count > 8:
+        return fallback
+
+    return title
 
 
 def _maybe_update_summary(conversation_id: str, messages: list[dict], existing_summary: str) -> None:
@@ -126,12 +171,21 @@ def ask(body: AskRequest):
         )
 
     # ── RAG Step 3 ── Build the context string ────────────────────────────
-    # Combine all retrieved chunk texts into one block.
-    # Each chunk is labelled with its doc/position for traceability.
-    context = "\n\n".join(
-        f"[{c['doc_id']} — chunk {c['chunk_index']}]\n{c['text']}"
-        for c in chunks
-    )
+    # Each source is labelled with its document, section, and page number
+    # so the LLM can reference specific locations in its answer.
+    context_parts: list[str] = []
+    for i, c in enumerate(chunks, start=1):
+        header_lines = [f"[Source {i}]"]
+        header_lines.append(f"Document: {c['doc_id']}")
+        if c.get("section_path"):
+            header_lines.append("Section: " + " > ".join(c["section_path"]))
+        if c.get("page_numbers"):
+            pages = ", ".join(str(p) for p in c["page_numbers"])
+            header_lines.append(f"Page: {pages}")
+        header_lines.append("")
+        header_lines.append(c["text"])
+        context_parts.append("\n".join(header_lines))
+    context = "\n\n".join(context_parts)
 
     recent_user_messages = [m["content"] for m in messages if m["role"] == "user"][-4:]
     recent_assistant_messages = [m["content"] for m in messages if m["role"] == "assistant"][-4:]
@@ -196,8 +250,8 @@ def ask(body: AskRequest):
     answer = response.choices[0].message.content
 
     # ── RAG Step 6+7 ── Return answer and the source chunks ──────────────
-    # Returning sources lets the caller (or a frontend) show exactly which
-    # parts of your documents the answer came from.
+    # Returning sources lets the caller show exactly which parts of your
+    # documents the answer came from, including section and page.
     sources = [
         SourceChunk(
             rank=c["rank"],
@@ -205,6 +259,9 @@ def ask(body: AskRequest):
             doc_id=c["doc_id"],
             chunk_index=c["chunk_index"],
             text=c["text"],
+            section_path=c.get("section_path", []),
+            page_numbers=c.get("page_numbers", []),
+            content_types=c.get("content_types", []),
         )
         for c in chunks
     ]

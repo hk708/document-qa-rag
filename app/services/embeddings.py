@@ -91,6 +91,11 @@ def embed_chunks(chunks: list[Chunk]) -> list[dict]:
                 # Convert numpy float32 array → plain Python list[float] so the
                 # result is JSON-serialisable and FAISS-ingestible without extra steps.
                 "embedding": embedding.tolist(),
+                # Structural metadata from the new Chunk model.
+                "page_numbers": chunk.page_numbers,
+                "section_path": chunk.section_path,
+                "content_types": chunk.content_types,
+                "source_element_ids": chunk.source_element_ids,
             }
         )
 

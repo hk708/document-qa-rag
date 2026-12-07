@@ -75,11 +75,20 @@ def _build_eval_prompt(question: str, chunks: list[dict]) -> str:
 
     Mirrors the ask.py prompt style on purpose: if you change the production
     prompt, update this too so eval results stay representative.
+    Includes section and page metadata when available.
     """
-    context = "\n\n".join(
-        f"[{c['doc_id']} — chunk {c['chunk_index']}]\n{c['text']}"
-        for c in chunks
-    )
+    context_parts: list[str] = []
+    for i, c in enumerate(chunks, start=1):
+        header_lines = [f"[Source {i}]"]
+        header_lines.append(f"Document: {c['doc_id']}")
+        if c.get("section_path"):
+            header_lines.append("Section: " + " > ".join(c["section_path"]))
+        if c.get("page_numbers"):
+            header_lines.append("Page: " + ", ".join(str(p) for p in c["page_numbers"]))
+        header_lines.append("")
+        header_lines.append(c["text"])
+        context_parts.append("\n".join(header_lines))
+    context = "\n\n".join(context_parts)
     return (
         "You are a careful document analyst. Use only the context below.\n"
         "If the answer is not present in the context, say exactly: "
@@ -150,10 +159,14 @@ def run_eval(
         generated_answer = (response.choices[0].message.content or "").strip()
 
         # ── Step 3: Record result ──────────────────────────────────────────
-        # Store each chunk text truncated to 300 chars, separated by |||
-        # This keeps the CSV readable without losing chunk identity.
+        # Include section path for structural eval visibility.
         chunk_texts = " ||| ".join(
-            f"[{c['doc_id']} chunk {c['chunk_index']}] {c['text'][:300]}"
+            "[{doc} chunk {idx}{sec}] {text}".format(
+                doc=c["doc_id"],
+                idx=c["chunk_index"],
+                sec=(" | " + " > ".join(c["section_path"])) if c.get("section_path") else "",
+                text=c["text"][:300],
+            )
             for c in chunks
         )
 

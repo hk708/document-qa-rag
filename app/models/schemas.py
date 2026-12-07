@@ -48,6 +48,9 @@ class SourceChunk(BaseModel):
     doc_id: str
     chunk_index: int
     text: str
+    section_path: list[str] = []
+    page_numbers: list[int] = []
+    content_types: list[str] = []
 
 
 class AskResponse(BaseModel):

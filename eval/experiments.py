@@ -168,10 +168,13 @@ def _build_temp_index(config: ExperimentConfig) -> tuple[faiss.Index, list[dict]
         # Keep metadata in the same order as FAISS internal ids.
         for ec in embedded:
             metadata.append({
-                "doc_id":      ec["doc_id"],
-                "chunk_id":    ec["chunk_id"],
-                "chunk_index": ec["chunk_index"],
-                "text":        ec["text"],
+                "doc_id":        ec["doc_id"],
+                "chunk_id":      ec["chunk_id"],
+                "chunk_index":   ec["chunk_index"],
+                "text":          ec["text"],
+                "page_numbers":  ec.get("page_numbers", []),
+                "section_path":  ec.get("section_path", []),
+                "content_types": ec.get("content_types", []),
             })
 
     print(f"  Index built: {index.ntotal} total chunks")

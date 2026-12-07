@@ -73,6 +73,11 @@ _DOC_REGISTRY_FILE   = "doc_registry.pkl"
 # Must match the model in embeddings.py ("all-MiniLM-L6-v2" → 384 dims).
 _EMBEDDING_DIM = 384
 
+# Metadata schema version.  Increment when adding new required fields.
+# v1 — doc_id, chunk_id, chunk_index, text
+# v2 — adds page_numbers, section_path, content_types
+_METADATA_VERSION = 2
+
 # ---------------------------------------------------------------------------
 # In-memory state (module-level singletons)
 # ---------------------------------------------------------------------------
@@ -82,7 +87,8 @@ _EMBEDDING_DIM = 384
 _index: faiss.Index | None = None
 
 # Parallel list: _metadata[i] describes the vector at FAISS internal id i.
-# Stored keys: doc_id, chunk_id, chunk_index, text.
+# v2 keys: doc_id, chunk_id, chunk_index, text, page_numbers, section_path,
+#          content_types.
 _metadata: list[dict] = []
 
 # Document-level registry: keyed by doc_id.
@@ -154,10 +160,13 @@ def add_embeddings(embedded_chunks: list[dict]) -> None:
     for ec in embedded_chunks:
         _metadata.append(
             {
-                "doc_id":      ec["doc_id"],
-                "chunk_id":    ec["chunk_id"],
-                "chunk_index": ec["chunk_index"],
-                "text":        ec["text"],
+                "doc_id":        ec["doc_id"],
+                "chunk_id":      ec["chunk_id"],
+                "chunk_index":   ec["chunk_index"],
+                "text":          ec["text"],
+                "page_numbers":  ec.get("page_numbers", []),
+                "section_path":  ec.get("section_path", []),
+                "content_types": ec.get("content_types", []),
             }
         )
 
@@ -218,12 +227,15 @@ def search(query: str, top_k: int = 5) -> list[dict]:
         meta = _metadata[faiss_id]
         results.append(
             {
-                "rank":        rank,
-                "score":       float(dist),   # L2 distance (↓ = more relevant)
-                "doc_id":      meta["doc_id"],
-                "chunk_id":    meta["chunk_id"],
-                "chunk_index": meta["chunk_index"],
-                "text":        meta["text"],
+                "rank":          rank,
+                "score":         float(dist),
+                "doc_id":        meta["doc_id"],
+                "chunk_id":      meta["chunk_id"],
+                "chunk_index":   meta["chunk_index"],
+                "text":          meta["text"],
+                "page_numbers":  meta.get("page_numbers", []),
+                "section_path":  meta.get("section_path", []),
+                "content_types": meta.get("content_types", []),
             }
         )
 
@@ -261,8 +273,9 @@ def save_index(directory: str | Path = _INDEX_DIR) -> None:
 def load_index(directory: str | Path = _INDEX_DIR) -> None:
     """Load a previously saved FAISS index and metadata from disk.
 
-    Call once at application startup (e.g. in main.py lifespan handler)
-    so that search works immediately without re-indexing.
+    Handles v1 metadata (missing page_numbers, section_path, content_types)
+    by filling in empty defaults so old indexes load without crashing.
+    A warning is printed to encourage re-indexing for full feature support.
 
     If the files don't exist yet, the function is a safe no-op.
     """
@@ -278,7 +291,15 @@ def load_index(directory: str | Path = _INDEX_DIR) -> None:
     _index = faiss.read_index(str(index_path))
 
     with open(meta_path, "rb") as f:
-        _metadata = pickle.load(f)
+        loaded: list[dict] = pickle.load(f)
+
+    # Fill missing v1 fields on any entry that predates the v2 schema.
+    for entry in loaded:
+        entry.setdefault("page_numbers", [])
+        entry.setdefault("section_path", [])
+        entry.setdefault("content_types", [])
+
+    _metadata = loaded
 
     # Registry file may not exist when upgrading from an older version.
     if registry_path.exists():

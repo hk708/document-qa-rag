@@ -6,3 +6,4 @@ python-docx
 sentence-transformers   # text → dense vector embeddings
 faiss-cpu               # vector similarity search (CPU build)
 openai                  # LLM API client for the /ask endpoint
+pytest                  # test runner (dev)

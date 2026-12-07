@@ -30,6 +30,18 @@ export default function SourceChunks({ sources }) {
             <span className="source-toggle">{expanded === i ? '▲' : '▼'}</span>
           </div>
 
+          {(s.section_path && s.section_path.length > 0) && (
+            <div className="source-section">
+              {s.section_path.join(' › ')}
+            </div>
+          )}
+
+          {(s.page_numbers && s.page_numbers.length > 0) && (
+            <div className="source-page">
+              Page {s.page_numbers.join(', ')}
+            </div>
+          )}
+
           {expanded === i && (
             <p className="source-text">{s.text}</p>
           )}

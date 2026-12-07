@@ -54,5 +54,66 @@
     "supporting_evidence": "Replace this with the exact line from the Rashmi Nagpal document that describes her role or background.",
     "document_id": "Rashmi_Nagpal_PdM",
     "category": "resume_background"
+  },
+  {
+    "question_id": "q008",
+    "question": "What is Himnish's educational background?",
+    "expected_answer": "The degree, institution, and graduation year listed in the education section of the resume.",
+    "supporting_evidence": "Replace with the exact education section text from the resume.",
+    "document_id": "Himnish_latest_resume (1)",
+    "category": "heading_dependent",
+    "eval_note": "Tests whether the Education section heading was preserved as context on the chunk."
+  },
+  {
+    "question_id": "q009",
+    "question": "What are the scoring rules in the Seattle Premier League?",
+    "expected_answer": "The specific scoring rules as written in the document.",
+    "supporting_evidence": "Replace with the exact rule text about scoring.",
+    "document_id": "Seattle Premier League Rules",
+    "category": "heading_dependent",
+    "eval_note": "Tests heading-dependent retrieval under a specific section."
+  },
+  {
+    "question_id": "q010",
+    "question": "List all the eligibility requirements mentioned in any uploaded document.",
+    "expected_answer": "All eligibility requirements found across the uploaded documents.",
+    "supporting_evidence": "Replace with the exact list items from the relevant document.",
+    "document_id": null,
+    "category": "list_retrieval",
+    "eval_note": "Tests whether list items are retrieved intact with their list heading as context."
+  },
+  {
+    "question_id": "q011",
+    "question": "What programming languages or technologies does Himnish know?",
+    "expected_answer": "The technologies listed in the skills or projects section of the resume.",
+    "supporting_evidence": "Replace with exact text from the skills section.",
+    "document_id": "Himnish_latest_resume (1)",
+    "category": "list_retrieval",
+    "eval_note": "Tests list-item retrieval from a resume skills section."
+  },
+  {
+    "question_id": "q012",
+    "question": "What is a neural network?",
+    "expected_answer": "A neural network is a computational model inspired by the human brain, consisting of layers of interconnected nodes that learn patterns from data.",
+    "supporting_evidence": "Replace with the exact definition from the neural networks document.",
+    "document_id": "neural_networks_deep_learning_test_document",
+    "category": "technical_concepts"
+  },
+  {
+    "question_id": "q013",
+    "question": "What is Himnish's salary expectation?",
+    "expected_answer": "Not found in context.",
+    "supporting_evidence": "This information is not in any uploaded document.",
+    "document_id": null,
+    "category": "negative_case",
+    "eval_note": "Tests whether the system correctly refuses to answer when information is absent."
+  },
+  {
+    "question_id": "q014",
+    "question": "What was Rashmi Nagpal's most recent job title?",
+    "expected_answer": "The most recent role listed in her document.",
+    "supporting_evidence": "Replace with the exact job title from her profile.",
+    "document_id": "Rashmi_Nagpal_PdM",
+    "category": "resume_experience"
   }
 ]
